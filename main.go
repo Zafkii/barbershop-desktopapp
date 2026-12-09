@@ -118,7 +118,7 @@ func main() {
 				apiClient.Logout()
 				prefs.SetString(prefToken, "")
 				prefs.SetString(prefUser, "")
-				setContent(ui.MakeLoginUI(w, themeManager, toastManager, connChecker, wifiSVG, wifiOffSVG, onLogin))
+				setContent(ui.MakeLoginUI(w, themeManager, toastManager, connChecker, wifiSVG, wifiOffSVG, titlePNG, iconBytes, onLogin))
 			})
 			setContent(mainUI)
 			toastManager.Show("¡Bienvenido, "+username+"!", toast.ToastSuccess, 4*time.Second)
@@ -162,7 +162,7 @@ func main() {
 						apiClient.Logout()
 						prefs.SetString(prefToken, "")
 						prefs.SetString(prefUser, "")
-						setContent(ui.MakeLoginUI(w, themeManager, toastManager, connChecker, wifiSVG, wifiOffSVG, onLogin))
+						setContent(ui.MakeLoginUI(w, themeManager, toastManager, connChecker, wifiSVG, wifiOffSVG, titlePNG, iconBytes, onLogin))
 						toastManager.Show("Sesión expirada. Por favor inicia sesión nuevamente.", toast.ToastWarning, 5*time.Second)
 					})
 					return
@@ -187,14 +187,14 @@ func main() {
 				prefs.SetString(prefUser, "")
 				apiClient.Logout()
 				fyne.Do(func() {
-					setContent(ui.MakeLoginUI(w, themeManager, toastManager, connChecker, wifiSVG, wifiOffSVG, onLogin))
+					setContent(ui.MakeLoginUI(w, themeManager, toastManager, connChecker, wifiSVG, wifiOffSVG, titlePNG, iconBytes, onLogin))
 				})
 			}
 		}()
 		// Mostrar login mientras se verifica en segundo plano
-		setContent(ui.MakeLoginUI(w, themeManager, toastManager, connChecker, wifiSVG, wifiOffSVG, onLogin))
+		setContent(ui.MakeLoginUI(w, themeManager, toastManager, connChecker, wifiSVG, wifiOffSVG, titlePNG, iconBytes, onLogin))
 	} else {
-		setContent(ui.MakeLoginUI(w, themeManager, toastManager, connChecker, wifiSVG, wifiOffSVG, onLogin))
+		setContent(ui.MakeLoginUI(w, themeManager, toastManager, connChecker, wifiSVG, wifiOffSVG, titlePNG, iconBytes, onLogin))
 	}
 
 	w.ShowAndRun()

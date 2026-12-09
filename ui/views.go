@@ -97,7 +97,7 @@ func makeThemeButton(tm *appTheme.ThemeManager) *widget.Button {
 }
 
 // MakeLoginUI crea la pantalla de login
-func MakeLoginUI(w fyne.Window, tm *appTheme.ThemeManager, toastMgr *toast.ToastManager, connChecker *connectivity.Checker, wifiSVG, wifiOffSVG []byte, onLogin func(username, password string)) fyne.CanvasObject {
+func MakeLoginUI(w fyne.Window, tm *appTheme.ThemeManager, toastMgr *toast.ToastManager, connChecker *connectivity.Checker, wifiSVG, wifiOffSVG, titlePNG, icodaPNG []byte, onLogin func(username, password string)) fyne.CanvasObject {
 	usernameEntry := widget.NewEntry()
 	usernameEntry.SetPlaceHolder("Usuario")
 
@@ -133,8 +133,15 @@ func MakeLoginUI(w fyne.Window, tm *appTheme.ThemeManager, toastMgr *toast.Toast
 	usernameEntry.OnSubmitted = func(_ string) { passwordEntry.FocusGained() }
 	passwordEntry.OnSubmitted = func(_ string) { loginButton.OnTapped() }
 
-	header := widget.NewLabelWithStyle(appTitle, fyne.TextAlignCenter, fyne.TextStyle{Bold: true, Monospace: true})
-	subHeader := widget.NewLabelWithStyle("Panel de administración", fyne.TextAlignCenter, fyne.TextStyle{Italic: true})
+	titleImg := canvas.NewImageFromResource(fyne.NewStaticResource("title.png", titlePNG))
+	titleImg.FillMode = canvas.ImageFillContain
+	titleImg.SetMinSize(fyne.NewSize(198, 48))
+	icodaImg := canvas.NewImageFromResource(fyne.NewStaticResource("icoda.png", icodaPNG))
+	icodaImg.FillMode = canvas.ImageFillContain
+	icodaImg.SetMinSize(fyne.NewSize(96, 96))
+
+	headerStack := container.NewStack(icodaImg, titleImg)
+	header := container.NewPadded(container.NewCenter(headerStack))
 
 	// Indicador de conectividad en el header del login
 	connIndicator := NewConnectivityIndicator(wifiSVG, wifiOffSVG)
@@ -148,7 +155,7 @@ func MakeLoginUI(w fyne.Window, tm *appTheme.ThemeManager, toastMgr *toast.Toast
 	connIndicator.UpdateStatus(connChecker.Status())
 
 	headerRight := container.NewHBox(connIndicator, makeThemeButton(tm))
-	headerBar := container.NewBorder(header, nil, nil, headerRight, nil)
+	topBar := container.NewBorder(nil, nil, nil, headerRight, nil)
 
 	form := container.NewVBox(
 		widget.NewLabel(""),
@@ -161,9 +168,12 @@ func MakeLoginUI(w fyne.Window, tm *appTheme.ThemeManager, toastMgr *toast.Toast
 
 	centered := container.NewCenter(form)
 	return container.NewBorder(
-		container.NewVBox(headerBar, subHeader, widget.NewSeparator()),
+		topBar,
 		nil, nil, nil,
-		container.NewPadded(centered),
+		container.NewCenter(container.NewVBox(
+			header,
+			container.NewPadded(centered),
+		)),
 	)
 }
 
@@ -188,7 +198,7 @@ func MakeMainUI(w fyne.Window, username string, tm *appTheme.ThemeManager, pm *a
 	titleImg.SetMinSize(fyne.NewSize(132, 32))
 	icodaImg := canvas.NewImageFromResource(fyne.NewStaticResource("icoda.png", icodaPNG))
 	icodaImg.FillMode = canvas.ImageFillContain
-	icodaImg.SetMinSize(fyne.NewSize(64, 64))
+	icodaImg.SetMinSize(fyne.NewSize(96, 96))
 
 	// Stack estira ambos al tamaño del header; ImageFillContain conserva proporción y centra.
 	headerStack := container.NewStack(icodaImg, titleImg)
@@ -197,7 +207,7 @@ func MakeMainUI(w fyne.Window, username string, tm *appTheme.ThemeManager, pm *a
 	sepLine := newFgSeparator()
 	// Espacio decente alrededor del título + línea discreta que lo separa de los módulos.
 	appHeader := container.NewVBox(
-		container.NewPadded(headerStack),
+		container.NewPadded(container.NewCenter(headerStack)),
 		sepLine,
 	)
 
@@ -278,9 +288,9 @@ func MakeMainUI(w fyne.Window, username string, tm *appTheme.ThemeManager, pm *a
 
 	topPanel := container.NewBorder(
 		nil, nil,
-		moduleTitle,  // left
-		userSection,  // right
-		searchEntry,  // center
+		moduleTitle, // left
+		userSection, // right
+		searchEntry, // center
 	)
 
 	// ---- Layout principal ----
