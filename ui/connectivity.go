@@ -14,8 +14,8 @@ import (
 // ConnectivityIndicator muestra el estado de conexión con un icono SVG
 type ConnectivityIndicator struct {
 	widget.BaseWidget
-	status   connectivity.Status
-	wifiSVG  []byte
+	status     connectivity.Status
+	wifiSVG    []byte
 	wifiOffSVG []byte
 }
 

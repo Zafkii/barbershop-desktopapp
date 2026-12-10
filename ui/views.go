@@ -7,6 +7,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -82,6 +83,101 @@ func (r *translucentRectRenderer) MinSize() fyne.Size           { return fyne.Si
 func (r *translucentRectRenderer) Refresh() {
 	r.s.rect.FillColor = translucentBgColor()
 	r.s.rect.Refresh()
+}
+
+// waveTint devuelve el color hex dado con la opacidad indicada (0-255).
+func waveTint(hex string, alpha uint8) color.Color {
+	r, g, b := hexToRGB(hex)
+	return color.NRGBA{R: r, G: g, B: b, A: alpha}
+}
+
+// wave2Color devuelve el color de la línea de onda 2 con 30% de opacidad.
+func wave2Color(pm *appTheme.PaletteManager) color.Color {
+	return waveTint(pm.Wave2(), 0x4D) // 0x4D ≈ 30%
+}
+
+// wave1Color devuelve el color de la línea de onda 1 con 30% de opacidad.
+func wave1Color(pm *appTheme.PaletteManager) color.Color {
+	return waveTint(pm.Wave1(), 0x4D) // 0x4D ≈ 30%
+}
+
+// moduleButton es la opción del panel izquierdo: la seleccionada se tiñe con
+// el color de la línea de onda 1 al 30% y el hover con el de la onda 2 al 30%.
+type moduleButton struct {
+	widget.BaseWidget
+	pm       *appTheme.PaletteManager
+	text     *widget.Label
+	bg       *canvas.Rectangle
+	onTap    func()
+	selected bool
+	hovered  bool
+}
+
+func newModuleButton(name string, pm *appTheme.PaletteManager, onTap func()) *moduleButton {
+	b := &moduleButton{
+		pm:    pm,
+		text:  widget.NewLabel(name),
+		bg:    canvas.NewRectangle(color.Transparent),
+		onTap: onTap,
+	}
+	b.ExtendBaseWidget(b)
+	return b
+}
+
+func (b *moduleButton) tint() color.Color {
+	if b.hovered {
+		return wave2Color(b.pm)
+	}
+	if b.selected {
+		return wave1Color(b.pm)
+	}
+	return color.Transparent
+}
+
+func (b *moduleButton) updateTint() {
+	b.bg.FillColor = b.tint()
+	b.bg.Refresh()
+}
+
+// SetSelected marca o desmarca la opción como seleccionada.
+func (b *moduleButton) SetSelected(sel bool) {
+	b.selected = sel
+	b.updateTint()
+}
+
+func (b *moduleButton) CreateRenderer() fyne.WidgetRenderer {
+	return &moduleButtonRenderer{b: b}
+}
+
+func (b *moduleButton) Tapped(_ *fyne.PointEvent) {
+	if b.onTap != nil {
+		b.onTap()
+	}
+}
+
+func (b *moduleButton) MouseIn(_ *desktop.MouseEvent)  { b.hovered = true; b.updateTint() }
+func (b *moduleButton) MouseOut()                       { b.hovered = false; b.updateTint() }
+func (b *moduleButton) MouseMoved(_ *desktop.MouseEvent) {}
+
+type moduleButtonRenderer struct{ b *moduleButton }
+
+func (r *moduleButtonRenderer) Objects() []fyne.CanvasObject {
+	return []fyne.CanvasObject{r.b.bg, r.b.text}
+}
+func (r *moduleButtonRenderer) Destroy() {}
+func (r *moduleButtonRenderer) Layout(size fyne.Size) {
+	r.b.bg.Resize(size)
+	textMin := r.b.text.MinSize()
+	r.b.text.Resize(textMin)
+	r.b.text.Move(fyne.NewPos(8, (size.Height-textMin.Height)/2))
+}
+func (r *moduleButtonRenderer) MinSize() fyne.Size {
+	m := r.b.text.MinSize()
+	return fyne.NewSize(m.Width+16, m.Height+10)
+}
+func (r *moduleButtonRenderer) Refresh() {
+	r.b.updateTint()
+	r.b.text.Refresh()
 }
 
 // makeThemeButton crea un botón de tema con icono dinámico (moon/sun/custom).
@@ -226,25 +322,43 @@ func MakeMainUI(w fyne.Window, username string, tm *appTheme.ThemeManager, pm *a
 	// Título del módulo en el panel superior (se actualiza al seleccionar)
 	moduleTitle := widget.NewLabelWithStyle("Barberos", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 
-	// Contenido del módulo (vacío por ahora; Ajustes muestra el selector de paleta)
-	moduleContent := container.NewStack()
+	// Contenedor del contenido de la opción seleccionada: fondo gris
+	// translúcido del tema y encima el contenido (vacío por ahora;
+	// Ajustes muestra el selector de paleta).
+	contentStack := container.NewStack()
+	moduleContent := container.NewStack(newTranslucentRect(), contentStack)
 
 	// Botones de módulo
-	var moduleButtons []*widget.Button
+	var moduleButtons []*moduleButton
 	for _, m := range modules {
 		m := m
-		btn := widget.NewButton(m.name, func() {
+		var btn *moduleButton
+		btn = newModuleButton(m.name, pm, func() {
+			for _, other := range moduleButtons {
+				other.SetSelected(other == btn)
+			}
 			moduleTitle.SetText(m.name)
-			moduleContent.RemoveAll()
+			contentStack.RemoveAll()
 			if m.name == "Ajustes" {
-				moduleContent.Add(makeSettingsContent(pm, refreshBg, w.Canvas()))
+				contentStack.Add(makeSettingsContent(pm, refreshBg, w.Canvas()))
 			} else {
-				moduleContent.Add(widget.NewLabel(""))
+				contentStack.Add(widget.NewLabel(""))
 			}
 		})
-		btn.Importance = widget.LowImportance
 		moduleButtons = append(moduleButtons, btn)
 	}
+	// La primera opción aparece seleccionada por defecto.
+	if len(moduleButtons) > 0 {
+		moduleButtons[0].SetSelected(true)
+	}
+	// Al cambiar la paleta, las opciones se re-tiñen (hover y seleccionada).
+	pm.OnChange(func() {
+		fyne.Do(func() {
+			for _, b := range moduleButtons {
+				b.Refresh()
+			}
+		})
+	})
 
 	modulesList := container.NewVBox()
 	for _, btn := range moduleButtons {
