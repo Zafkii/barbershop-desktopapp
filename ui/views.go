@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	appTheme "barbershop-desktop/theme"
+	"barbershop-desktop/api"
 	"barbershop-desktop/toast"
 
 	"barbershop-desktop/connectivity"
@@ -102,7 +103,8 @@ func wave1Color(pm *appTheme.PaletteManager) color.Color {
 }
 
 // moduleButton es la opción del panel izquierdo: la seleccionada se tiñe con
-// el color de la línea de onda 1 al 30% y el hover con el de la onda 2 al 30%.
+// el color de la línea de onda 1 al 30% y lleva borde de onda 1 al 100%;
+// el hover se tiñe con el de la onda 2 al 30%.
 type moduleButton struct {
 	widget.BaseWidget
 	pm       *appTheme.PaletteManager
@@ -114,10 +116,12 @@ type moduleButton struct {
 }
 
 func newModuleButton(name string, pm *appTheme.PaletteManager, onTap func()) *moduleButton {
+	bg := canvas.NewRectangle(color.Transparent)
+	bg.StrokeWidth = 2
 	b := &moduleButton{
 		pm:    pm,
 		text:  widget.NewLabel(name),
-		bg:    canvas.NewRectangle(color.Transparent),
+		bg:    bg,
 		onTap: onTap,
 	}
 	b.ExtendBaseWidget(b)
@@ -134,8 +138,18 @@ func (b *moduleButton) tint() color.Color {
 	return color.Transparent
 }
 
+// borderColor devuelve el borde de la opción seleccionada: color de la
+// línea de onda 1 al 100%.
+func (b *moduleButton) borderColor() color.Color {
+	if b.selected {
+		return waveTint(b.pm.Wave1(), 0xFF)
+	}
+	return color.Transparent
+}
+
 func (b *moduleButton) updateTint() {
 	b.bg.FillColor = b.tint()
+	b.bg.StrokeColor = b.borderColor()
 	b.bg.Refresh()
 }
 
@@ -275,7 +289,7 @@ func MakeLoginUI(w fyne.Window, tm *appTheme.ThemeManager, toastMgr *toast.Toast
 
 // MakeMainUI crea la pantalla principal con 3 paneles (sin background; el bg se pinta a nivel de ventana).
 // refreshBg reconstruye el background de la ventana con la paleta actual.
-func MakeMainUI(w fyne.Window, username string, tm *appTheme.ThemeManager, pm *appTheme.PaletteManager, toastMgr *toast.ToastManager, connChecker *connectivity.Checker, wifiSVG, wifiOffSVG, userSVG, titlePNG, icodaPNG []byte, refreshBg func(), onLogout func()) fyne.CanvasObject {
+func MakeMainUI(w fyne.Window, username string, tm *appTheme.ThemeManager, pm *appTheme.PaletteManager, toastMgr *toast.ToastManager, connChecker *connectivity.Checker, client *api.Client, wifiSVG, wifiOffSVG, userSVG, titlePNG, icodaPNG []byte, refreshBg func(), onLogout func()) fyne.CanvasObject {
 
 	// ---- Indicador de conectividad ----
 	connIndicator := NewConnectivityIndicator(wifiSVG, wifiOffSVG)
@@ -342,14 +356,14 @@ func MakeMainUI(w fyne.Window, username string, tm *appTheme.ThemeManager, pm *a
 			if m.name == "Ajustes" {
 				contentStack.Add(makeSettingsContent(pm, refreshBg, w.Canvas()))
 			} else {
-				contentStack.Add(widget.NewLabel(""))
+				contentStack.Add(makeModuleContent(m.name, client, pm, toastMgr, w))
 			}
 		})
 		moduleButtons = append(moduleButtons, btn)
 	}
-	// La primera opción aparece seleccionada por defecto.
+	// La primera opción aparece seleccionada y su contenido cargado por defecto.
 	if len(moduleButtons) > 0 {
-		moduleButtons[0].SetSelected(true)
+		moduleButtons[0].onTap()
 	}
 	// Al cambiar la paleta, las opciones se re-tiñen (hover y seleccionada).
 	pm.OnChange(func() {
